@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Transaksi Pembelian - Simple Procurement System</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="js/app.js"></script>
+  </head>
+  <body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm py-3">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="#">Simple Procurement System</a>
+        <div class="navbar-nav ms-auto">
+          <a class="nav-link active mx-2" href="dashboard.html">Inventory</a>
+          <a class="nav-link mx-2" href="purchase.html">Transaksi</a>
+          <button class="btn btn-outline-danger ms-3" id="btnLogout">
+            Logout
+          </button>
+        </div>
+      </div>
+    </nav>
+    <br />
+    <br />
+
+    <div class="container">
+      <div class="row">
+        <div class="col-md-8 offset-md-2">
+          <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+              <h4 class="mb-0">Form Transaksi Pembelian</h4>
+            </div>
+            <div class="card-body">
+              <form id="formPurchase">
+                <div class="mb-3">
+                  <label class="form-label">Pilih Supplier</label>
+                  <select id="supplierSelect" class="form-select" required>
+                    <option value="">-- Pilih Supplier --</option>
+                  </select>
+                </div>
+
+                <hr />
+                <h5>Daftar Barang</h5>
+                <div id="itemList">
+                  <div class="row mb-2 item-row">
+                    <div class="col-md-7">
+                      <select class="form-select select-item" required>
+                        <option value="">-- Pilih Barang --</option>
+                      </select>
+                    </div>
+                    <div class="col-md-3">
+                      <input
+                        type="number"
+                        class="form-control input-qty"
+                        placeholder="Qty"
+                        min="1"
+                        required
+                      />
+                    </div>
+                    <div class="col-md-2">
+                      <button
+                        type="button"
+                        class="btn btn-danger btn-remove w-100"
+                      >
+                        X
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm mb-3"
+                  id="btnAddRow"
+                >
+                  + Tambah Baris Barang
+                </button>
+                <button type="submit" class="btn btn-primary w-100 py-2">
+                  Proses Transaksi Simpan
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      $(document).ready(function () {
+        if (!getToken()) window.location.href = "login.html";
+
+        let allItems = []; 
+
+        apiRequest("/api/suppliers", "GET").done(function (data) {
+          data.forEach((s) => {
+            $("#supplierSelect").append(
+              `<option value="${s.id}">${s.name}</option>`
+            );
+          });
+        });
+
+        apiRequest("/api/items", "GET").done(function (data) {
+          allItems = data;
+          fillItemSelect($(".select-item"));
+        });
+
+        function fillItemSelect(element) {
+          allItems.forEach((item) => {
+            element.append(
+              `<option value="${item.id}">${item.name} (Stok: ${item.stock})</option>`
+            );
+          });
+        }
+
+        $("#btnAddRow").click(function () {
+          let newRow = $(".item-row").first().clone();
+          newRow.find("input").val("");
+          newRow.find("select").val("");
+          $("#itemList").append(newRow);
+        });
+
+        $(document).on("click", ".btn-remove", function () {
+          if ($(".item-row").length > 1) $(this).closest(".row").remove();
+        });
+
+        $("#formPurchase").on("submit", function (e) {
+          e.preventDefault();
+
+          let items = [];
+          $(".item-row").each(function () {
+            items.push({
+              item_id: parseInt($(this).find(".select-item").val()),
+              qty: parseInt($(this).find(".input-qty").val()),
+            });
+          });
+
+          const payload = {
+            supplier_id: parseInt($("#supplierSelect").val()),
+            items: items,
+          };
+
+          apiRequest("/api/purchase", "POST", payload).done(function () {
+            Swal.fire(
+              "Berhasil",
+              "Transaksi pembelian berhasil disimpan dan stok diperbarui!",
+              "success"
+            ).then(() => {
+              window.location.href = "dashboard.html";
+            });
+          });
+        });
+
+        $("#btnLogout").on("click", function () {
+          localStorage.removeItem("jwt_token");
+          window.location.href = "login.html";
+        });
+      });
+    </script>
+  </body>
+</html>
